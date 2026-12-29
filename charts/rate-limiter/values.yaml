@@ -1,0 +1,103 @@
+replicaCount: 2
+
+image:
+  repository: ghcr.io/ragredaipar/distributed-rate-limiter
+  tag: "sha-bf1d9df"
+  pullPolicy: IfNotPresent
+
+serviceAccount:
+  create: true
+  name: ""
+  automount: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+service:
+  type: ClusterIP
+  httpPort: 8080
+  grpcPort: 9090
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations: {}
+  host: ratelimit.localhost
+  path: /
+  pathType: Prefix
+  tls: []
+
+env:
+  logLevel: "info"
+  redisAddr: "redis.ratelimit.svc.cluster.local:6379"
+  redisSecretName: "redis-auth"
+  redisSecretKey: "redis-password"
+  otelEnabled: true
+  otelEndpoint: "otel-collector.observability.svc.cluster.local:4317"
+  otelInsecure: "true"
+  otelServiceName: "distributed-rate-limiter"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    path: /healthz
+    initialDelaySeconds: 3
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+terminationGracePeriodSeconds: 15
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 60
+  scaleDownStabilizationSeconds: 60
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+  observabilityNamespace: observability
+  ingressNamespace: kube-system
+  redisAppLabel: redis
+
+serviceMonitor:
+  enabled: true
+  interval: 15s
+  scrapeTimeout: 10s
+  labels: {}
+
+prometheusRule:
+  enabled: true
+  labels: {}
+  highP99LatencyThresholdSeconds: 0.05
+  highRejectionRateThreshold: 0.5

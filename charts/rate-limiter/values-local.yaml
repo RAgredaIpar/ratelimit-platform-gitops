@@ -1,0 +1,44 @@
+replicaCount: 2
+
+image:
+  tag: "sha-bf1d9df"
+  pullPolicy: IfNotPresent
+
+ingress:
+  enabled: true
+  className: traefik
+  host: ratelimit.localhost
+
+env:
+  logLevel: "info"
+  otelEnabled: true
+  otelEndpoint: "otel-collector.observability.svc.cluster.local:4317"
+  otelInsecure: "true"
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 6
+  targetCPUUtilizationPercentage: 60
+  scaleDownStabilizationSeconds: 60
+
+pdb:
+  enabled: true
+  minAvailable: 1
+
+networkPolicy:
+  enabled: true
+
+serviceMonitor:
+  enabled: true
+
+prometheusRule:
+  enabled: true

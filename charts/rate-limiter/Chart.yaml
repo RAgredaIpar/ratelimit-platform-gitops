@@ -1,0 +1,15 @@
+apiVersion: v2
+name: rate-limiter
+description: Hardened Helm chart for the distributed Go token-bucket rate limiter with HPA, PDB, NetworkPolicy, and Prometheus Operator integration
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - rate-limiter
+  - go
+  - redis
+  - opentelemetry
+  - prometheus
+maintainers:
+  - name: Rodrigo Agreda
+    url: https://github.com/RAgredaIpar

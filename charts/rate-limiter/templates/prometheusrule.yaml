@@ -1,0 +1,65 @@
+{{- if .Values.prometheusRule.enabled -}}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "rate-limiter.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "rate-limiter.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: rate-limiter.resilience
+      rules:
+        - alert: RateLimiterCircuitBreakerOpen
+          expr: max(ratelimit_circuit_breaker_state{state="open"}) == 1
+          for: 15s
+          labels:
+            severity: critical
+            service: distributed-rate-limiter
+          annotations:
+            summary: "Rate limiter circuit breaker is OPEN"
+            description: "The Redis circuit breaker has remained open for more than 15s. Standard traffic is failing open with local caps while critical traffic is failing closed."
+
+        - alert: RedisDown
+          expr: redis_up == 0
+          for: 15s
+          labels:
+            severity: critical
+            service: redis
+          annotations:
+            summary: "Redis backend is unreachable"
+            description: "redis_exporter reports redis_up == 0 for more than 15s in namespace {{ .Release.Namespace }}."
+
+        - alert: RateLimiterHighP99Latency
+          expr: histogram_quantile(0.99, sum(rate(ratelimit_latency_seconds_bucket[1m])) by (le)) > {{ .Values.prometheusRule.highP99LatencyThresholdSeconds }}
+          for: 1m
+          labels:
+            severity: warning
+            service: distributed-rate-limiter
+          annotations:
+            summary: "High p99 evaluation latency on rate limiter"
+            description: "p99 rate limiter evaluation latency exceeded {{ .Values.prometheusRule.highP99LatencyThresholdSeconds }}s over the last minute."
+
+        - alert: RateLimiterHighRejectionRate
+          expr: (sum(rate(ratelimit_requests_total{allowed="false"}[1m])) / clamp_min(sum(rate(ratelimit_requests_total[1m])), 0.001)) > {{ .Values.prometheusRule.highRejectionRateThreshold }} and sum(rate(ratelimit_requests_total[1m])) > 5
+          for: 1m
+          labels:
+            severity: warning
+            service: distributed-rate-limiter
+          annotations:
+            summary: "High rate-limit rejection ratio"
+            description: "More than {{ mul .Values.prometheusRule.highRejectionRateThreshold 100 }}% of requests are being rejected (HTTP 429) under sustained traffic."
+
+        - alert: RateLimiterHPAMaxedOut
+          expr: kube_horizontalpodautoscaler_status_current_replicas{horizontalpodautoscaler="{{ include "rate-limiter.fullname" . }}"} >= kube_horizontalpodautoscaler_spec_max_replicas{horizontalpodautoscaler="{{ include "rate-limiter.fullname" . }}"}
+          for: 2m
+          labels:
+            severity: warning
+            service: distributed-rate-limiter
+          annotations:
+            summary: "Rate limiter HPA reached maxReplicas"
+            description: "HPA {{ include "rate-limiter.fullname" . }} has been capped at maxReplicas for over 2 minutes."
+{{- end }}
