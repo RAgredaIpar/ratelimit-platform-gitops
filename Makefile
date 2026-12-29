@@ -27,7 +27,7 @@ lint:
 	helm lint charts/rate-limiter
 	helm template rate-limiter charts/rate-limiter -f charts/rate-limiter/values-local.yaml > NUL
 	helm template rate-limiter charts/rate-limiter -f charts/rate-limiter/values-prod.yaml > NUL
-	trivy config --severity CRITICAL,HIGH charts/ platform/ gitops/ infra/terraform/
+	trivy config --severity CRITICAL,HIGH --skip-dirs docs .
 
 tf-validate:
 	terraform fmt -check -recursive infra/terraform

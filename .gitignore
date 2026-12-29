@@ -1,5 +1,6 @@
 # Terraform state and provider cache
 **/.terraform/*
+.terraform.lock.hcl
 *.tfstate
 *.tfstate.*
 *.tfvars

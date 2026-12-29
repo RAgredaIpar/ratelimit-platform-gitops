@@ -1,7 +1,7 @@
 replicaCount: 2
 
 image:
-  tag: "sha-bf1d9df"
+  tag: "sha-99b6796"
   pullPolicy: IfNotPresent
 
 ingress:
