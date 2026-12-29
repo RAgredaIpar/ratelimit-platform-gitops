@@ -1,0 +1,36 @@
+# Terraform state and provider cache
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+override.tf
+override.tf.json
+
+# Secrets and local environment files
+.env
+.env.*
+!.env.example
+kubeconfig*
+*.pem
+*.key
+
+# Temporary files and test artifacts
+tmp/
+*.log
+*.out
+rendered/
+
+# IDE and editor directories
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Local agent / planning artifacts (never commit)
+.superpowers/
+docs/plans/
+AUDIT_REPORT.md
