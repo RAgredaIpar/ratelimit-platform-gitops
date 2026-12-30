@@ -1,7 +1,24 @@
+data "aws_caller_identity" "current" {}
+
+data "aws_iam_policy_document" "observability_kms" {
+  statement {
+    sid       = "EnableRootAccountPermissions"
+    effect    = "Allow"
+    actions   = ["kms:*"]
+    resources = ["*"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+  }
+}
+
 resource "aws_kms_key" "observability" {
   description             = "KMS key encrypting Loki and Tempo object storage buckets for ${var.environment}"
   deletion_window_in_days = 7
   enable_key_rotation     = true
+  policy                  = data.aws_iam_policy_document.observability_kms.json
   tags                    = var.tags
 }
 
@@ -18,16 +35,16 @@ resource "aws_s3_bucket" "telemetry" {
 }
 
 resource "aws_s3_bucket_ownership_controls" "telemetry" {
-  for_each = aws_s3_bucket.telemetry
-  bucket   = each.value.id
+  for_each = toset(var.bucket_names)
+  bucket   = aws_s3_bucket.telemetry[each.key].id
   rule {
     object_ownership = "BucketOwnerEnforced"
   }
 }
 
 resource "aws_s3_bucket_public_access_block" "telemetry" {
-  for_each                = aws_s3_bucket.telemetry
-  bucket                  = each.value.id
+  for_each                = toset(var.bucket_names)
+  bucket                  = aws_s3_bucket.telemetry[each.key].id
   block_public_acls       = true
   block_public_policy     = true
   ignore_public_acls      = true
@@ -35,16 +52,16 @@ resource "aws_s3_bucket_public_access_block" "telemetry" {
 }
 
 resource "aws_s3_bucket_versioning" "telemetry" {
-  for_each = aws_s3_bucket.telemetry
-  bucket   = each.value.id
+  for_each = toset(var.bucket_names)
+  bucket   = aws_s3_bucket.telemetry[each.key].id
   versioning_configuration {
     status = "Enabled"
   }
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "telemetry" {
-  for_each = aws_s3_bucket.telemetry
-  bucket   = each.value.id
+  for_each = toset(var.bucket_names)
+  bucket   = aws_s3_bucket.telemetry[each.key].id
   rule {
     apply_server_side_encryption_by_default {
       sse_algorithm     = "aws:kms"
@@ -55,8 +72,8 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "telemetry" {
 }
 
 resource "aws_s3_bucket_lifecycle_configuration" "telemetry" {
-  for_each = aws_s3_bucket.telemetry
-  bucket   = each.value.id
+  for_each = toset(var.bucket_names)
+  bucket   = aws_s3_bucket.telemetry[each.key].id
 
   rule {
     id     = "expire-old-telemetry"
