@@ -1,6 +1,9 @@
 data "aws_caller_identity" "current" {}
 
 data "aws_iam_policy_document" "observability_kms" {
+  #checkov:skip=CKV_AWS_109:AWS KMS key policy requires root account kms:* delegation to avoid unmanageable keys
+  #checkov:skip=CKV_AWS_111:AWS KMS key policy requires root account kms:* write permissions scoped to this key
+  #checkov:skip=CKV_AWS_356:AWS KMS key policies evaluate "*" strictly against the attached key ARN
   statement {
     sid       = "EnableRootAccountPermissions"
     effect    = "Allow"
