@@ -1,0 +1,146 @@
+name: DevSecOps CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint-and-validate:
+    name: YAML, Helm & Kubeconform Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Install yamllint and kubeconform
+        run: |
+          pip install --quiet yamllint
+          curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.6.7/kubeconform-linux-amd64.tar.gz | tar -xz -C /usr/local/bin kubeconform
+
+      - name: Lint YAML files
+        run: yamllint -c .yamllint.yaml .
+
+      - name: Lint and render Helm chart (local and prod values)
+        run: |
+          helm lint charts/rate-limiter
+          mkdir -p rendered
+          helm template rate-limiter charts/rate-limiter -n ratelimit -f charts/rate-limiter/values-local.yaml > rendered/rate-limiter-local.yaml
+          helm template rate-limiter charts/rate-limiter -n ratelimit -f charts/rate-limiter/values-prod.yaml > rendered/rate-limiter-prod.yaml
+
+      - name: Validate Kubernetes manifests with kubeconform
+        run: |
+          kubeconform -strict -ignore-missing-schemas -summary rendered/rate-limiter-local.yaml rendered/rate-limiter-prod.yaml
+          kubectl kustomize platform/namespaces | kubeconform -strict -ignore-missing-schemas -summary
+          kubectl kustomize platform/redis | kubeconform -strict -ignore-missing-schemas -summary
+
+  security-scan:
+    name: Trivy & Checkov Security Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Run Trivy misconfiguration scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: config
+          scan-ref: .
+          format: table
+          exit-code: "1"
+          severity: CRITICAL,HIGH
+          skip-dirs: docs
+
+      - name: Run Checkov policy scan
+        uses: bridgecrewio/checkov-action@v12.1347.0
+        with:
+          directory: infra/terraform
+          config_file: .checkov.yaml
+          soft_fail: false
+
+  terraform-validate:
+    name: Terraform Format, Validate & TFLint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Set up TFLint
+        uses: terraform-linters/setup-tflint@v4
+
+      - name: Check formatting and validate environments
+        run: |
+          terraform fmt -check -recursive infra/terraform
+          terraform -chdir=infra/terraform/environments/aws-prod init -backend=false
+          terraform -chdir=infra/terraform/environments/aws-prod validate
+          terraform -chdir=infra/terraform/environments/localstack init -backend=false
+          terraform -chdir=infra/terraform/environments/localstack validate
+
+      - name: Run TFLint
+        run: |
+          tflint --recursive --chdir=infra/terraform
+
+  k3d-smoke-test:
+    name: Live k3d Smoke Test
+    runs-on: ubuntu-latest
+    needs: [lint-and-validate]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+
+      - name: Install k3d
+        run: curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
+
+      - name: Create ephemeral single-node k3d cluster
+        run: k3d cluster create ci-smoke --wait --timeout 120s
+
+      - name: Deploy namespaces, Redis and rate-limiter chart
+        run: |
+          kubectl apply -k platform/namespaces
+          kubectl apply -f platform/redis/secret.yaml
+          kubectl apply -f platform/redis/deployment.yaml
+          kubectl apply -f platform/redis/service.yaml
+          kubectl rollout status deployment/redis -n ratelimit --timeout=90s
+          helm upgrade --install rate-limiter charts/rate-limiter \
+            --namespace ratelimit \
+            --set env.otelEnabled=false \
+            --set serviceMonitor.enabled=false \
+            --set prometheusRule.enabled=false \
+            --set ingress.enabled=false \
+            --set networkPolicy.enabled=false \
+            --set autoscaling.enabled=false \
+            --wait --timeout=120s
+
+      - name: Verify /healthz, /metrics and /v1/check (200 -> 429)
+        run: |
+          kubectl port-forward -n ratelimit svc/rate-limiter 18080:8080 &
+          PF_PID=$!
+          trap "kill $PF_PID 2>/dev/null || true" EXIT
+          sleep 4
+          curl -sf http://127.0.0.1:18080/healthz | grep -q "OK"
+          curl -sf http://127.0.0.1:18080/metrics | grep -q "ratelimit_requests_total"
+          PAYLOAD='{"key":"ci:smoke","cost":1,"capacity":2,"refillRate":0.01,"batchSize":2,"criticality":"standard"}'
+          C1=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "$PAYLOAD" http://127.0.0.1:18080/v1/check)
+          C2=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "$PAYLOAD" http://127.0.0.1:18080/v1/check)
+          C3=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d "$PAYLOAD" http://127.0.0.1:18080/v1/check)
+          echo "HTTP codes: $C1, $C2, $C3"
+          test "$C1" = "200" && test "$C2" = "200" && test "$C3" = "429"
+          echo "Smoke test passed."
