@@ -64,11 +64,9 @@ jobs:
           skip-dirs: docs
 
       - name: Run Checkov policy scan
-        uses: bridgecrewio/checkov-action@v12.1347.0
-        with:
-          directory: infra/terraform
-          config_file: .checkov.yaml
-          soft_fail: false
+        run: |
+          pip install --quiet checkov
+          checkov -d infra/terraform --config-file .checkov.yaml
 
   terraform-validate:
     name: Terraform Format, Validate & TFLint
