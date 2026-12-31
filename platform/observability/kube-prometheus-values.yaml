@@ -83,6 +83,22 @@ grafana:
       - grafana.localhost
     path: /
     pathType: Prefix
+  deploymentStrategy:
+    type: Recreate
+  livenessProbe:
+    httpGet:
+      path: /api/health
+      port: 3000
+    initialDelaySeconds: 240
+    periodSeconds: 15
+    failureThreshold: 10
+  readinessProbe:
+    httpGet:
+      path: /api/health
+      port: 3000
+    initialDelaySeconds: 30
+    periodSeconds: 10
+    failureThreshold: 20
   resources:
     requests:
       cpu: 100m

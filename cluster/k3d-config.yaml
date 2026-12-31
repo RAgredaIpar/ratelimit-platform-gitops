@@ -13,11 +13,6 @@ options:
   k3d:
     wait: true
     timeout: "180s"
-  k3s:
-    extraArgs:
-      - arg: --disable=servicelb
-        nodeFilters:
-          - server:*
   kubeconfig:
     updateDefaultKubeconfig: true
     switchCurrentContext: true

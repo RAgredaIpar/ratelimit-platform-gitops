@@ -43,13 +43,13 @@ try {
     $stdBody = @{ key = "probe:std:$([guid]::NewGuid().ToString('N').Substring(0,6))"; cost = 1; capacity = 10; refillRate = 5; batchSize = 5; criticality = 'standard' } | ConvertTo-Json
     $critBody = @{ key = "probe:crit:$([guid]::NewGuid().ToString('N').Substring(0,6))"; cost = 1; capacity = 10; refillRate = 5; batchSize = 5; criticality = 'critical' } | ConvertTo-Json
 
-    $stdResp = Invoke-WebRequest -Uri 'http://ratelimit.localhost:8080/v1/check' -Method Post -ContentType 'application/json' -Body $stdBody -UseBasicParsing -TimeoutSec 10
+    $stdResp = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/v1/check' -Headers @{ Host = 'ratelimit.localhost' } -Method Post -ContentType 'application/json' -Body $stdBody -UseBasicParsing -TimeoutSec 10
     Write-Host "   Standard request: HTTP $($stdResp.StatusCode) Body=$($stdResp.Content.Trim())" -ForegroundColor Green
 
     $critStatus = 0
     $critContent = ''
     try {
-        $cr = Invoke-WebRequest -Uri 'http://ratelimit.localhost:8080/v1/check' -Method Post -ContentType 'application/json' -Body $critBody -UseBasicParsing -TimeoutSec 10
+        $cr = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/v1/check' -Headers @{ Host = 'ratelimit.localhost' } -Method Post -ContentType 'application/json' -Body $critBody -UseBasicParsing -TimeoutSec 10
         $critStatus = [int]$cr.StatusCode
         $critContent = $cr.Content.Trim()
     } catch {
