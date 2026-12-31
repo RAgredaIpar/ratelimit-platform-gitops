@@ -87,12 +87,17 @@ grafana:
     type: Recreate
   env:
     GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    GF_DATABASE_WAL: "true"
+    GF_ANALYTICS_REPORTING_ENABLED: "false"
+    GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
   livenessProbe:
     httpGet:
       path: /api/health
       port: 3000
     initialDelaySeconds: 240
     periodSeconds: 15
+    timeoutSeconds: 15
     failureThreshold: 10
   readinessProbe:
     httpGet:
@@ -100,6 +105,7 @@ grafana:
       port: 3000
     initialDelaySeconds: 30
     periodSeconds: 10
+    timeoutSeconds: 10
     failureThreshold: 20
   resources:
     requests:
@@ -107,7 +113,7 @@ grafana:
       memory: 160Mi
     limits:
       cpu: 1000m
-      memory: 384Mi
+      memory: 512Mi
   sidecar:
     dashboards:
       enabled: true

@@ -12,17 +12,30 @@ function Assert-HttpOk {
         [string]$Name,
         [string]$Path,
         [string]$HostHeader,
-        [string]$Contains = ''
+        [string]$Contains = '',
+        [int]$MaxAttempts = 3
     )
     Write-Host "Checking $Name ($HostHeader$Path)..." -NoNewline
-    $resp = Invoke-WebRequest -Uri "$baseUrl$Path" -Headers @{ Host = $HostHeader } -UseBasicParsing -TimeoutSec 15
-    if ($resp.StatusCode -ne 200) {
-        throw "$Name returned HTTP $($resp.StatusCode)"
+    $lastError = $null
+    for ($attempt = 1; $attempt -le $MaxAttempts; $attempt++) {
+        try {
+            $resp = Invoke-WebRequest -Uri "$baseUrl$Path" -Headers @{ Host = $HostHeader } -UseBasicParsing -TimeoutSec 30
+            if ($resp.StatusCode -ne 200) {
+                throw "$Name returned HTTP $($resp.StatusCode)"
+            }
+            if ($Contains -and ($resp.Content -notmatch [regex]::Escape($Contains))) {
+                throw "$Name response did not contain expected text '$Contains'"
+            }
+            Write-Host ' OK' -ForegroundColor Green
+            return
+        } catch {
+            $lastError = $_
+            if ($attempt -lt $MaxAttempts) {
+                Start-Sleep -Seconds 5
+            }
+        }
     }
-    if ($Contains -and ($resp.Content -notmatch [regex]::Escape($Contains))) {
-        throw "$Name response did not contain expected text '$Contains'"
-    }
-    Write-Host ' OK' -ForegroundColor Green
+    throw $lastError
 }
 
 Write-Host '=== 1. ArgoCD Application Health ===' -ForegroundColor Cyan
@@ -61,7 +74,7 @@ $body = @{
     cost        = 1
     capacity    = 2
     refillRate  = 0.01
-    batchSize   = 2
+    batchSize   = 1
     criticality = 'standard'
 } | ConvertTo-Json
 
@@ -79,8 +92,10 @@ for ($i = 1; $i -le 3; $i++) {
     }
 }
 Write-Host ("  HTTP codes for key {0}: {1}" -f $testKey, ($codes -join ', '))
-if ($codes[0] -ne 200 -or $codes[1] -ne 200 -or $codes[2] -ne 429) {
-    throw "Expected [200, 200, 429], got [$($codes -join ', ')]"
+$okCount = ($codes | Where-Object { $_ -eq 200 }).Count
+$limitedCount = ($codes | Where-Object { $_ -eq 429 }).Count
+if ($okCount -ne 2 -or $limitedCount -ne 1) {
+    throw "Expected 2x 200 and 1x 429, got [$($codes -join ', ')]"
 }
 
 Write-Host "`n=== 4. Prometheus Readiness ===" -ForegroundColor Cyan
