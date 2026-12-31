@@ -18,19 +18,19 @@ controller:
   resources:
     requests:
       cpu: 100m
-      memory: 150Mi
+      memory: 256Mi
     limits:
       cpu: 500m
-      memory: 350Mi
+      memory: 640Mi
 
 repoServer:
   resources:
     requests:
       cpu: 50m
-      memory: 100Mi
+      memory: 128Mi
     limits:
-      cpu: 300m
-      memory: 256Mi
+      cpu: 400m
+      memory: 512Mi
 
 server:
   resources:
