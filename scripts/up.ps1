@@ -60,20 +60,26 @@ kubectl apply -f (Join-Path $repoRoot 'gitops\bootstrap\root-app.yaml')
 if ($LASTEXITCODE -ne 0) { throw 'Failed to apply ArgoCD root Application.' }
 
 Write-Host "`n=== 5. Waiting for ArgoCD Applications to converge ===" -ForegroundColor Cyan
-$deadline = (Get-Date).AddMinutes(8)
+$deadline = (Get-Date).AddMinutes(12)
 $expectedApps = @('namespaces', 'redis', 'kube-prometheus-stack', 'loki', 'tempo', 'otel-collector', 'observability-config', 'rate-limiter')
 while ((Get-Date) -lt $deadline) {
     $raw = kubectl get applications -n argocd -o json 2>$null
     if ($LASTEXITCODE -eq 0 -and $raw) {
         $items = ($raw | ConvertFrom-Json).items
         $readyCount = 0
+        $pending = @()
         foreach ($name in $expectedApps) {
             $app = $items | Where-Object { $_.metadata.name -eq $name }
             if ($app -and $app.status.sync.status -eq 'Synced' -and $app.status.health.status -eq 'Healthy') {
                 $readyCount++
+            } elseif ($app) {
+                $pending += "${name}($($app.status.sync.status)/$($app.status.health.status))"
+            } else {
+                $pending += "${name}(Pending)"
             }
         }
-        Write-Host ("  Synced & Healthy: {0}/{1}" -f $readyCount, $expectedApps.Count)
+        $detail = if ($pending.Count -gt 0) { " | waiting: $($pending -join ', ')" } else { '' }
+        Write-Host ("  [{0:HH:mm:ss}] Synced & Healthy: {1}/{2}{3}" -f (Get-Date), $readyCount, $expectedApps.Count, $detail)
         if ($readyCount -eq $expectedApps.Count) {
             break
         }
