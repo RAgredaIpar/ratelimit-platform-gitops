@@ -82,7 +82,9 @@ resource "aws_s3_bucket_lifecycle_configuration" "telemetry" {
     id     = "expire-old-telemetry"
     status = "Enabled"
 
-    filter {}
+    filter {
+      prefix = ""
+    }
 
     expiration {
       days = var.retention_days

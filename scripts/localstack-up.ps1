@@ -18,9 +18,10 @@ if (-not (Get-Command terraform -ErrorAction SilentlyContinue)) {
 if ($Destroy) {
     Write-Host '=== Destroying LocalStack Terraform resources and container ===' -ForegroundColor Cyan
     if (Test-Path (Join-Path $tfDir 'terraform.tfstate')) {
-        terraform "-chdir=$tfDir" destroy -auto-approve
+        terraform "-chdir=$tfDir" destroy -auto-approve -input=false
     }
     docker rm -f $containerName 2>$null | Out-Null
+    Get-ChildItem -Path $tfDir -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq '.terraform.lock.hcl' -or $_.Name -like 'terraform.tfstate*' } | Remove-Item -Force -ErrorAction SilentlyContinue
     Write-Host 'LocalStack torn down cleanly.' -ForegroundColor Green
     exit 0
 }
