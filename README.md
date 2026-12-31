@@ -10,7 +10,7 @@
 
 A **$0/month**, 1-command reproducible **Platform Engineering, GitOps, Correlated LGTM Observability, and DevSecOps** platform running a real Go microservice ([`RAgredaIpar/distributed-rate-limiter`](https://github.com/RAgredaIpar/distributed-rate-limiter)) on a multi-node local Kubernetes cluster (`k3d`: 1 server + 2 agents).
 
-All workloads run from an immutable, distroless, non-root image published to GitHub Container Registry and gated by Trivy vulnerability scanning (`ghcr.io/ragredaipar/distributed-rate-limiter:sha-99b6796`, UID `65532`, `0 CRITICAL/HIGH` CVEs). Every Kubernetes manifest, Helm chart, NetworkPolicy, PDB, HPA, ServiceMonitor, and PrometheusRule is standard CNCF YAML portable to EKS, GKE, or AKS.
+All workloads run from an immutable, distroless, non-root image published to GitHub Container Registry and gated by Trivy vulnerability scanning (`ghcr.io/ragredaipar/distributed-rate-limiter:sha-28a1719`, UID `65532`, `0 CRITICAL/HIGH` CVEs). Every Kubernetes manifest, Helm chart, NetworkPolicy, PDB, HPA, ServiceMonitor, and PrometheusRule is standard CNCF YAML portable to EKS, GKE, or AKS.
 
 ---
 
