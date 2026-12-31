@@ -7,7 +7,7 @@ variable "aws_region" {
 variable "localstack_endpoint" {
   description = "HTTP endpoint for the ephemeral LocalStack container."
   type        = string
-  default     = "http://localhost:4566"
+  default     = "http://127.0.0.1:4566"
 }
 
 variable "name_prefix" {

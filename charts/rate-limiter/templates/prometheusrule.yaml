@@ -24,7 +24,7 @@ spec:
             description: "The Redis circuit breaker has remained open for more than 15s. Standard traffic is failing open with local caps while critical traffic is failing closed."
 
         - alert: RedisDown
-          expr: redis_up == 0
+          expr: absent(redis_up) or redis_up == 0
           for: 15s
           labels:
             severity: critical

@@ -37,7 +37,7 @@ $deadline = (Get-Date).AddSeconds(60)
 $ready = $false
 while ((Get-Date) -lt $deadline) {
     try {
-        $health = Invoke-WebRequest -Uri 'http://localhost:4566/_localstack/health' -UseBasicParsing -TimeoutSec 3
+        $health = Invoke-WebRequest -Uri 'http://127.0.0.1:4566/_localstack/health' -UseBasicParsing -TimeoutSec 10
         if ($health.StatusCode -eq 200) {
             $ready = $true
             break
