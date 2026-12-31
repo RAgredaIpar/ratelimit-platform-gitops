@@ -84,7 +84,7 @@ if ($codes[0] -ne 200 -or $codes[1] -ne 200 -or $codes[2] -ne 429) {
 }
 
 Write-Host "`n=== 4. Prometheus Readiness ===" -ForegroundColor Cyan
-$promReady = kubectl run --rm -i --restart=Never --quiet curl-smoke -n observability --image=curlimages/curl:8.11.1 -- -sf http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/-/ready
+$promReady = kubectl get --raw /api/v1/namespaces/observability/services/kube-prometheus-stack-prometheus:9090/proxy/-/ready
 if ($LASTEXITCODE -ne 0 -or $promReady -notmatch 'Ready') {
     Write-Warning "Prometheus readiness probe returned: $promReady"
 } else {

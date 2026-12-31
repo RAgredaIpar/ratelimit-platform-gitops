@@ -26,7 +26,7 @@ try {
     $deadline = (Get-Date).AddSeconds(60)
     $alertsObserved = @()
     while ((Get-Date) -lt $deadline) {
-        $rawAlerts = kubectl run --rm -i --restart=Never --quiet prom-alert-check -n observability --image=curlimages/curl:8.11.1 -- -sf http://kube-prometheus-stack-prometheus.observability.svc.cluster.local:9090/api/v1/alerts 2>$null
+        $rawAlerts = kubectl get --raw /api/v1/namespaces/observability/services/kube-prometheus-stack-prometheus:9090/proxy/api/v1/alerts
         if ($LASTEXITCODE -eq 0 -and $rawAlerts) {
             $parsed = $rawAlerts | ConvertFrom-Json
             $firing = $parsed.data.alerts | Where-Object { $_.state -eq 'firing' } | ForEach-Object { $_.labels.alertname } | Sort-Object -Unique
