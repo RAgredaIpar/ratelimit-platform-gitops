@@ -34,6 +34,14 @@ ports:
     servicePort: 4318
     hostPort: 0
     protocol: TCP
+  jaeger-compact:
+    enabled: false
+  jaeger-thrift:
+    enabled: false
+  jaeger-grpc:
+    enabled: false
+  zipkin:
+    enabled: false
 
 service:
   enabled: true

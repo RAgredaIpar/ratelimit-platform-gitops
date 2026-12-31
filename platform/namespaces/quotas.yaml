@@ -38,3 +38,18 @@ spec:
     requests.memory: "2Gi"
     limits.cpu: "6"
     limits.memory: "4Gi"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: observability-defaults
+  namespace: observability
+spec:
+  limits:
+    - type: Container
+      default:
+        cpu: 200m
+        memory: 128Mi
+      defaultRequest:
+        cpu: 10m
+        memory: 32Mi

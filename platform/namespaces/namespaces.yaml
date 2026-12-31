@@ -14,6 +14,7 @@ metadata:
   name: observability
   labels:
     kubernetes.io/metadata.name: observability
-    pod-security.kubernetes.io/enforce: baseline
+    # Required for node-exporter and OTel Collector hostPath pod-log collection.
+    pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/audit: baseline
     pod-security.kubernetes.io/warn: baseline
