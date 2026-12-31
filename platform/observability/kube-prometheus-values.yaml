@@ -85,6 +85,8 @@ grafana:
     pathType: Prefix
   deploymentStrategy:
     type: Recreate
+  env:
+    GF_PLUGINS_PREINSTALL_DISABLED: "true"
   livenessProbe:
     httpGet:
       path: /api/health
