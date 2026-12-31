@@ -85,11 +85,11 @@ grafana:
     pathType: Prefix
   resources:
     requests:
-      cpu: 50m
-      memory: 128Mi
+      cpu: 100m
+      memory: 160Mi
     limits:
-      cpu: 300m
-      memory: 320Mi
+      cpu: 1000m
+      memory: 384Mi
   sidecar:
     dashboards:
       enabled: true
